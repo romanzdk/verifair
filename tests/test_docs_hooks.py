@@ -2,6 +2,8 @@ import re
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 import docs_hooks
 
 REPO = "https://github.com/romanzdk/verifair/blob/main/"
@@ -146,3 +148,25 @@ def test_docs_pages_get_their_readme_summary_as_description():
     assert pages["api.md"]["description"].startswith("Push a report")
     assert pages["changelog.md"]["description"] == "What changed in each version"
     assert "description" not in pages["index.md"]
+
+
+def test_search_dialog_has_a_name():
+    html = '<div class="md-search" data-md-component="search" role="dialog">'
+    named = '<div class="md-search" data-md-component="search" role="dialog" aria-label="Search">'
+    assert docs_hooks.on_post_page(html, page=None, config=None) == named
+    assert docs_hooks.on_post_template(html, template_name="404.html", config=None) == named
+
+
+def test_pages_without_search_are_left_alone():
+    assert docs_hooks.on_post_page("<main></main>", page=None, config=None) == "<main></main>"
+    sitemap = "<urlset></urlset>"
+    assert docs_hooks.on_post_template(sitemap, template_name="sitemap.xml", config=None) == sitemap
+
+
+def test_search_dialog_markup_change_fails_the_build():
+    with pytest.raises(ValueError, match="Material changed the search dialog markup"):
+        docs_hooks.on_post_page(
+            '<div class="md-search" data-md-component="search" role="dialog" aria-label="Find">',
+            page=None,
+            config=None,
+        )
