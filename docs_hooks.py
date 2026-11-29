@@ -12,6 +12,7 @@ PICTURE = re.compile(
 )
 OUTSIDE_DOCS = re.compile(r"\]\((?!docs/|https?:|#|mailto:)([^)\s]+)\)")
 IMAGE = re.compile(r"(?<!\[)!\[([^\]]*)\]\((images/[^)\s]+)\)")
+SEARCH_DIALOG = '<div class="md-search" data-md-component="search" role="dialog"'
 GIF = re.compile(r'^!\[([^\]"]*)\]\(docs/images/([\w-]+)\.gif\)$', re.M)
 
 
@@ -93,6 +94,22 @@ def on_page_markdown(markdown, page, config, files):
         page.edit_url = REPO.replace("/blob/", "/edit/") + source
         return markdown
     return doc_page(markdown)
+
+
+def name_search_dialog(html: str) -> str:
+    # Material's search dialog has no accessible name; a copy of its template would need
+    # checking on every upgrade, while a changed markup fails the build here
+    if SEARCH_DIALOG not in html:
+        raise ValueError("Material changed the search dialog markup; update SEARCH_DIALOG")
+    return html.replace(SEARCH_DIALOG, f'{SEARCH_DIALOG} aria-label="Search"')
+
+
+def on_post_page(output, page, config):
+    return name_search_dialog(output)
+
+
+def on_post_template(output_content, template_name, config):
+    return name_search_dialog(output_content) if template_name == "404.html" else output_content
 
 
 def on_post_build(config):
