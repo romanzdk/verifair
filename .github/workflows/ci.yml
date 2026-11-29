@@ -56,6 +56,8 @@ jobs:
           uv run --no-project --python 3.9 python -I skills/verifair-review/export-prompts.py "$RUNNER_TEMP/session.jsonl" | grep -q "> Fix the login."
           printf '%s\n' '{' '"info": {"id": "ses_ci"},' '"messages": [{"id": "msg_1", "type": "user", "text": "Fix the logout."}]' '}' > "$RUNNER_TEMP/session.json"
           uv run --no-project --python 3.9 python -I skills/verifair-review/export-prompts.py "$RUNNER_TEMP/session.json" | grep -q "> Fix the logout."
+          printf '%s\n' '{"type": "session", "version": 3, "id": "ci"}' '{"type": "message", "id": "u", "parentId": null, "message": {"role": "user", "content": "Fix the signup."}}' > "$RUNNER_TEMP/pi.jsonl"
+          uv run --no-project --python 3.9 python -I skills/verifair-review/export-prompts.py "$RUNNER_TEMP/pi.jsonl" | grep -q "> Fix the signup."
 
   upgrade:
     name: upgrade from the last release (postgres ${{ matrix.postgres }})
