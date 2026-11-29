@@ -11,7 +11,7 @@ Every pull request adds a line under **Unreleased**. A release moves those lines
 - The docs site and its demo count visits with GoatCounter (no cookies; by its documentation, GoatCounter does not store IP addresses). A self-hosted verifair counts nothing; a test checks that the app holds no counting code.
 - The README opens with who verifair is for and a one-line command to run it.
 - A Privacy page says who runs the website and which services its pages talk to.
-- The prompts export (`export-prompts.py`) reads Pi session files: only the prompts you typed, with `/skill:name` prompts shortened to the command and your words.
+- The prompts export (`export-prompts.py`) reads Pi session files: only the prompts you typed, with `/skill:name` prompts shortened to the command and your words, and `@file` arguments shown as `[attachment]` or `[image]` without their path or content.
 
 ### Fixed
 
