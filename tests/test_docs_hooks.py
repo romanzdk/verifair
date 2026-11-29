@@ -165,4 +165,8 @@ def test_pages_without_search_are_left_alone():
 
 def test_search_dialog_markup_change_fails_the_build():
     with pytest.raises(ValueError, match="Material changed the search dialog markup"):
-        docs_hooks.on_post_page('<div data-md-component="search">', page=None, config=None)
+        docs_hooks.on_post_page(
+            '<div class="md-search" data-md-component="search" role="dialog" aria-label="Find">',
+            page=None,
+            config=None,
+        )

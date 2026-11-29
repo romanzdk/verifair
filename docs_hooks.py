@@ -12,7 +12,7 @@ PICTURE = re.compile(
 )
 OUTSIDE_DOCS = re.compile(r"\]\((?!docs/|https?:|#|mailto:)([^)\s]+)\)")
 IMAGE = re.compile(r"(?<!\[)!\[([^\]]*)\]\((images/[^)\s]+)\)")
-SEARCH_DIALOG = '<div class="md-search" data-md-component="search" role="dialog"'
+SEARCH_DIALOG = '<div class="md-search" data-md-component="search" role="dialog">'
 GIF = re.compile(r'^!\[([^\]"]*)\]\(docs/images/([\w-]+)\.gif\)$', re.M)
 
 
@@ -100,7 +100,7 @@ def name_search_dialog(html: str) -> str:
     # Material's search dialog has no accessible name; a copy of its template would need
     # checking on every upgrade, while a changed markup fails the build here
     if SEARCH_DIALOG in html:
-        return html.replace(SEARCH_DIALOG, f'{SEARCH_DIALOG} aria-label="Search"')
+        return html.replace(SEARCH_DIALOG, SEARCH_DIALOG.replace(">", ' aria-label="Search">'))
     if 'data-md-component="search"' in html:
         raise ValueError("Material changed the search dialog markup; update SEARCH_DIALOG")
     return html
