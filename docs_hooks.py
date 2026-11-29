@@ -99,9 +99,11 @@ def on_page_markdown(markdown, page, config, files):
 def name_search_dialog(html: str) -> str:
     # Material's search dialog has no accessible name; a copy of its template would need
     # checking on every upgrade, while a changed markup fails the build here
-    if SEARCH_DIALOG not in html:
+    if SEARCH_DIALOG in html:
+        return html.replace(SEARCH_DIALOG, f'{SEARCH_DIALOG} aria-label="Search"')
+    if 'data-md-component="search"' in html:
         raise ValueError("Material changed the search dialog markup; update SEARCH_DIALOG")
-    return html.replace(SEARCH_DIALOG, f'{SEARCH_DIALOG} aria-label="Search"')
+    return html
 
 
 def on_post_page(output, page, config):
@@ -109,7 +111,7 @@ def on_post_page(output, page, config):
 
 
 def on_post_template(output_content, template_name, config):
-    return name_search_dialog(output_content) if template_name == "404.html" else output_content
+    return name_search_dialog(output_content)
 
 
 def on_post_build(config):

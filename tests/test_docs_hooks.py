@@ -155,9 +155,14 @@ def test_search_dialog_has_a_name():
     named = '<div class="md-search" data-md-component="search" role="dialog" aria-label="Search">'
     assert docs_hooks.on_post_page(html, page=None, config=None) == named
     assert docs_hooks.on_post_template(html, template_name="404.html", config=None) == named
-    assert docs_hooks.on_post_template("<urlset>", template_name="sitemap.xml", config=None)
+
+
+def test_pages_without_search_are_left_alone():
+    assert docs_hooks.on_post_page("<main></main>", page=None, config=None) == "<main></main>"
+    sitemap = "<urlset></urlset>"
+    assert docs_hooks.on_post_template(sitemap, template_name="sitemap.xml", config=None) == sitemap
 
 
 def test_search_dialog_markup_change_fails_the_build():
-    with pytest.raises(ValueError, match="search dialog"):
-        docs_hooks.on_post_page('<div role="dialog">', page=None, config=None)
+    with pytest.raises(ValueError, match="Material changed the search dialog markup"):
+        docs_hooks.on_post_page('<div data-md-component="search">', page=None, config=None)
