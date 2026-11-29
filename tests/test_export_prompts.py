@@ -536,3 +536,84 @@ def test_pretty_json_that_is_not_an_opencode_export_is_refused(tmp_path):
     assert result.returncode == 2
     assert result.stdout == ""
     assert "OpenCode v2 session export" in result.stderr
+
+
+def _pi(n, parent, role, content, **extra):
+    message = {"role": role, "content": content, "timestamp": n, **extra}
+    return {"type": "message", "id": f"e{n}", "parentId": parent, "message": message}
+
+
+PI_SKILL_BODY = (
+    '<skill name="review" location="/private/skills/review/SKILL.md">\n'
+    "References are relative to /private/skills/review.\n\nprivate skill body\n</skill>"
+)
+PI_RECORDS = [
+    {"type": "session", "version": 3, "id": "synthetic", "cwd": "/private/project"},
+    _pi(1, None, "system", "private system prompt"),
+    {"type": "model_change", "id": "m", "parentId": "e1", "modelId": "model-one"},
+    _pi(2, "m", "user", "Why is checkout slow?\n\n## Intent\nfind out"),
+    _pi(3, "e2", "assistant", [{"type": "text", "text": "private reply"}], stopReason="toolUse"),
+    _pi(4, "e3", "toolResult", [{"type": "text", "text": "private tool output"}], toolCallId="c"),
+    {
+        "type": "message",
+        "id": "e5",
+        "parentId": "e4",
+        "message": {"role": "bashExecution", "command": "cat private.env", "output": "private"},
+    },
+    _pi(6, "e5", "custom", "private extension context", customType="x", display=True),
+    {"type": "custom_message", "id": "e7", "parentId": "e6", "content": "private injected"},
+    _pi(
+        8,
+        "e7",
+        "user",
+        [
+            {"type": "text", "text": "what is this?"},
+            {"type": "image", "data": "cHJpdmF0ZQ==", "mimeType": "image/png"},
+            {"type": "unknown", "text": "private unknown block"},
+            "not a block",
+        ],
+    ),
+    {"type": "compaction", "id": "e9", "parentId": "e8", "summary": "private summary"},
+    {"type": "branch_summary", "id": "e10", "parentId": "e9", "summary": "private branch"},
+    _pi(11, "e10", "user", PI_SKILL_BODY + "\n\nfocus on the cache"),
+    _pi(12, "e11", "user", PI_SKILL_BODY),
+    _pi(13, "e12", "user", "<system-reminder>private</system-reminder>Add an index."),
+    _pi(14, "e2", "user", [{"type": "text", "text": "   "}]),
+]
+
+
+def test_pi_session_keeps_only_typed_prompts(tmp_path):
+    out = _export_records(tmp_path, PI_RECORDS).stdout
+
+    assert "private" not in out
+    assert "cHJp" not in out
+    assert [line for line in out.splitlines() if line.startswith(">")] == [
+        "> Why is checkout slow?",
+        ">",
+        "> ## Intent",
+        "> find out",
+        "> what is this?",
+        ">",
+        "> [image]",
+        "> /skill:review focus on the cache",
+        "> Add an index.",
+    ]
+    assert [line for line in out.splitlines() if line.startswith("**")] == [
+        f"**{n}.**" for n in range(1, 5)
+    ]
+
+
+def test_pi_upto_and_drop_keep_original_numbers(tmp_path):
+    out = _export_records(tmp_path, PI_RECORDS, "--upto", "3", "--drop", "2").stdout
+
+    assert "**1.**" in out and "**2.**" not in out and "**3.**" in out and "**4.**" not in out
+    assert "> /skill:review focus on the cache" in out and "Add an index." not in out
+
+
+def test_pi_event_stream_without_prompts_fails_closed(tmp_path):
+    events = [{"type": "message_end", "message": {"role": "user", "content": "Hi"}}]
+    result = _export_records(tmp_path, events, check=False)
+
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert "Pi session" in result.stderr

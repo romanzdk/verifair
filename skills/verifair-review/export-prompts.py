@@ -1,4 +1,4 @@
-"""Print your Claude Code, Codex or OpenCode session prompts as a `## Prompts` report section.
+"""Print your Claude Code, Codex, OpenCode or Pi session prompts as a `## Prompts` report section.
 
 Usage: python3 -I export-prompts.py SESSION.jsonl|SESSION.json [--upto N] [--drop 1-3,5]
 
@@ -36,6 +36,9 @@ CODEX_CONTEXT = (
     "[Historical user;",
     "[Historical assistant;",
     "<skill>",
+)
+PI_SKILL = re.compile(
+    r'<skill name="([^"]+)" location="[^"]+">\n.*?\n</skill>(?:\n\n(.+))?', re.DOTALL
 )
 
 
@@ -121,6 +124,25 @@ def codex_prompt(record: dict) -> str | None:
     return prompt_text({"type": "user", "message": {"content": content}})
 
 
+def pi_prompt(record: dict) -> str | None:
+    message = record.get("message")
+    if record.get("type") != "message" or not isinstance(message, dict):
+        return None
+    content = message.get("content")
+    if message.get("role") != "user" or not isinstance(content, (str, list)):
+        return None
+    blocks = [{"type": "text", "text": content}] if isinstance(content, str) else content
+    kept = []
+    for block in blocks:
+        if not isinstance(block, dict) or block.get("type") not in ("text", "image"):
+            continue
+        skill = PI_SKILL.fullmatch(str(block.get("text", "")))
+        if skill and not (args := (skill[2] or "").strip()):
+            continue
+        kept.append({"type": "text", "text": f"/skill:{skill[1]} {args}"} if skill else block)
+    return prompt_text({"type": "user", "message": {"content": kept}})
+
+
 def is_subagent(meta: dict) -> bool:
     payload = meta.get("payload")
     source = payload.get("source") if isinstance(payload, dict) else None
@@ -198,7 +220,7 @@ def read_records(path: str, lines) -> list[str]:
             raise ValueError(
                 f"{path} is a subagent session: another agent wrote its prompts, not the author"
             )
-        if not (text := prompt_text(record) or codex_prompt(record)):
+        if not (text := prompt_text(record) or codex_prompt(record) or pi_prompt(record)):
             previous_source = None
             continue
         source = record.get("type")
@@ -242,7 +264,8 @@ def section(prompts: list[str], drop: set[int]) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
-        "session", help="Claude Code session, Codex rollout .jsonl or OpenCode export .json file"
+        "session",
+        help="Claude Code or Pi session, Codex rollout .jsonl or OpenCode export .json",
     )
     parser.add_argument(
         "--upto",
@@ -263,8 +286,8 @@ def main() -> None:
     if not prompts:
         parser.error(
             f"no prompts found in {args.session}: expected a Claude Code session, a Codex"
-            " rollout-*.jsonl file (`codex exec --json` output has no prompts) or an"
-            " `opencode session export` file"
+            " rollout-*.jsonl file (`codex exec --json` output has no prompts), an"
+            " `opencode session export` file or a Pi session .jsonl"
         )
     if unknown := sorted(args.drop - set(range(1, len(prompts) + 1))):
         parser.error(f"--drop: no prompt numbered {unknown} (there are {len(prompts)})")
