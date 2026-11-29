@@ -37,6 +37,8 @@ CODEX_CONTEXT = (
     "[Historical assistant;",
     "<skill>",
 )
+PI_FILES = re.compile(r'<file name="[^"\n]*">.*</file>\n', re.DOTALL)
+PI_IMAGE_FILES = re.compile(r'(?:<file name="[^"\n]*"></file>\n)+')
 PI_SKILL = re.compile(
     r'<skill name="([^"]+)" location="[^"]+">\n.*?\n</skill>(?:\n\n(.+))?', re.DOTALL
 )
@@ -136,10 +138,19 @@ def pi_prompt(record: dict) -> str | None:
     for block in blocks:
         if not isinstance(block, dict) or block.get("type") not in ("text", "image"):
             continue
-        skill = PI_SKILL.fullmatch(str(block.get("text", "")))
+        if block["type"] == "image":
+            kept.append(block)
+            continue
+        text = str(block.get("text", ""))
+        files = PI_FILES.search(text)
+        if files:
+            text = text[: files.start()] + text[files.end() :]
+        skill = PI_SKILL.fullmatch(text)
         if skill and not (args := (skill[2] or "").strip()):
             continue
-        kept.append({"type": "text", "text": f"/skill:{skill[1]} {args}"} if skill else block)
+        kept.append({"type": "text", "text": f"/skill:{skill[1]} {args}" if skill else text})
+        if files and not PI_IMAGE_FILES.fullmatch(files[0]):
+            kept.append({"type": "file"})
     return prompt_text({"type": "user", "message": {"content": kept}})
 
 

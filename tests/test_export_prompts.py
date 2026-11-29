@@ -617,3 +617,23 @@ def test_pi_event_stream_without_prompts_fails_closed(tmp_path):
     assert result.returncode == 2
     assert result.stdout == ""
     assert "Pi session" in result.stderr
+
+
+def test_pi_file_arguments_show_as_placeholders(tmp_path):
+    text_file = '<file name="/private/notes.md">\nprivate content\n</file> private\n</file>\n'
+    image_file = '<file name="/private/shot.png"></file>\n'
+    records = [
+        _pi(1, None, "user", [{"type": "text", "text": text_file + image_file + "Summarize."}]),
+        _pi(2, "e1", "user", [{"type": "text", "text": image_file + "What?"}, {"type": "image"}]),
+    ]
+    out = _export_records(tmp_path, records).stdout
+
+    assert "private" not in out
+    assert [line for line in out.splitlines() if line.startswith(">")] == [
+        "> Summarize.",
+        ">",
+        "> [attachment]",
+        "> What?",
+        ">",
+        "> [image]",
+    ]
