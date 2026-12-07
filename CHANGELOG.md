@@ -10,11 +10,13 @@ Every pull request adds a line under **Unreleased**. A release moves those lines
 
 - The docs site and its demo count visits with GoatCounter (no cookies; by its documentation, GoatCounter does not store IP addresses). A self-hosted verifair counts nothing; a test checks that the app holds no counting code.
 - The README opens with who verifair is for and a one-line command to run it.
+- The deployment docs say what verifair logs, including client addresses, query strings and member emails, and that you set how long logs are kept.
 - A Privacy page says who runs the website and which services its pages talk to.
 - The prompts export (`export-prompts.py`) reads Pi session files: only the prompts you typed, with `/skill:name` prompts shortened to the command and your words, and `@file` arguments shown as `[attachment]` or `[image]` without their path or content.
 
 ### Fixed
 
+- Saving your name in local mode checks the page to go back to with the same rules as sign-in and the theme switch.
 - The search dialog on the docs site has a name ("Search") that screen readers announce. The docs build fails if a Material upgrade changes the dialog's markup, so the name cannot silently disappear.
 - The demo pages have a description for search engines, and the table in the currency rounding demo has a header in its first column.
 - In local mode, the API refuses unknown host names (400) when its token is `change-me`, the token from the docs. Before, a malicious website could use DNS rebinding and that public token to read and write reports.

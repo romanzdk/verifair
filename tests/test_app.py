@@ -319,6 +319,16 @@ def test_same_origin_web_post_is_allowed(client, headers):
     assert r.status_code == 303
 
 
+@pytest.mark.parametrize(
+    "target",
+    ["https://evil.example", "//evil.example", "/a\\b", "/\t/evil.example", "/" + "a" * 2000],
+)
+def test_set_name_does_not_redirect_to_an_unsafe_next(client, target):
+    for name, location in (("Alice", "/"), ("x" * 61, "/?name_error=1")):
+        r = client.post("/me", data={"name": name, "next": target}, follow_redirects=False)
+        assert r.headers["location"] == location
+
+
 def test_web_post_without_sec_fetch_site_is_refused(settings, make_app):
     curl = TestClient(make_app(settings))
     r = curl.post("/me", data={"name": "Mallory"}, follow_redirects=False)

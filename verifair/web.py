@@ -1759,9 +1759,10 @@ def remove_review(
 def set_name(request: Request, name: Annotated[str, Form()], next: Annotated[str, Form()] = "/"):
     if _shared(request):
         raise HTTPException(403, "your name comes from the members list")
+    from verifair.auth import safe_next
+
     name = name.strip()
-    if not next.startswith("/") or next.startswith(("//", "/\\")):
-        next = "/"
+    next = safe_next(next)
     if not _fits(name, 60):
         return RedirectResponse(f"{next}{'&' if '?' in next else '?'}name_error=1", 303)
     response = RedirectResponse(next, status_code=303)
