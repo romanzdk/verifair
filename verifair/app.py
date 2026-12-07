@@ -27,6 +27,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from verifair import api, auth, db, web
 from verifair.config import Settings, check_oidc
 from verifair.deps import borrow, run_with_conn
+from verifair.limits import FailureLimiter
 
 TOO_LARGE = {"detail": "request body too large"}
 CSP = (
@@ -279,6 +280,8 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.mailed = set()
     app.state.pool_slots = asyncio.Semaphore(settings.db_pool_size)
     app.state.oidc_transport = None
+    app.state.bad_tokens = FailureLimiter(settings.auth_failure_limit)
+    app.state.callbacks = FailureLimiter(settings.callback_limit)
     app.state.oidc_config = None
     app.state.oidc_failure = None
     app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")

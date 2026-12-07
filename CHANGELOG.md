@@ -8,6 +8,8 @@ Every pull request adds a line under **Unreleased**. A release moves those lines
 
 ### Added
 
+- In shared mode, a client address that sends more than 20 invalid API tokens in a minute gets 429 with `Retry-After`, without a database lookup, and so does one that calls `/auth/callback` more than 20 times in a minute, without a call to the sign-in provider. Valid tokens do not count. Set `VERIFAIR_AUTH_FAILURE_LIMIT` and `VERIFAIR_CALLBACK_LIMIT` (`0` turns a limit off); the counts are per process, so add a rate limit at the ingress when you run several replicas.
+- Each member may keep 200 images and 200 MB (`VERIFAIR_IMAGE_QUOTA_COUNT`, `VERIFAIR_IMAGE_QUOTA_MB`, `0` turns a limit off); an upload over it gets 413. An upload also deletes that member's images that no report or comment uses and that are older than 24 hours.
 - The docs site and its demo count visits with GoatCounter (no cookies; by its documentation, GoatCounter does not store IP addresses). A self-hosted verifair counts nothing; a test checks that the app holds no counting code.
 - The README opens with who verifair is for and a one-line command to run it.
 - The deployment docs say what verifair logs, including client addresses, query strings and member emails, and that you set how long logs are kept.

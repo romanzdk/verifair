@@ -23,6 +23,7 @@ from pydantic import (
 
 from verifair import db, notify
 from verifair.deps import get_conn, run_with_conn
+from verifair.limits import client_ip
 from verifair.render import (
     build_threads,
     iter_occurrences,
@@ -39,6 +40,7 @@ ARCHIVED = "This report is archived. Restore it before pushing a new version."
 NOT_ARCHIVER = (
     "Only the report's owner and its requested reviewers can archive or restore it with a token."
 )
+TOO_MANY_TOKENS = "Too many invalid tokens from this address. Try again later."
 SHARED_TOKEN = "The shared token is not accepted in shared mode. Use a member agent token."
 AGENT_RESOLVE = "Agent tokens can only resolve threads the agent started on its owner's reports."
 log = logging.getLogger("verifair")
@@ -62,8 +64,14 @@ async def require_token(request: Request) -> None:
             _refuse_token("malformed", path)
         if not token.lstrip().startswith("vf_"):
             _refuse_token("shared-token", path, SHARED_TOKEN)
+        # checked before the database, so a flood of bad tokens cannot use up the pool
+        client, bad_tokens = client_ip(request), request.app.state.bad_tokens
+        if (wait := bad_tokens.retry_after(client)) is not None:
+            log.info("api token attempts limited path=%r", path)
+            raise HTTPException(429, TOO_MANY_TOKENS, headers={"Retry-After": str(wait)})
         owner, reason = await run_with_conn(request.app, db.authenticate_token, token, touch=True)
         if owner is None:
+            bad_tokens.record(client)
             _refuse_token(reason, path)
         request.state.token, request.state.token_owner = token, owner
         return
@@ -302,7 +310,10 @@ class ImageOut(BaseModel):
     status_code=201,
     response_model=ImageOut,
     openapi_extra={"requestBody": IMAGE_BODY},
-    responses={413: {"description": "Over 5 MB"}, 415: {"description": "Not PNG, JPEG or WebP"}},
+    responses={
+        413: {"description": "Over 5 MB, or over your image quota"},
+        415: {"description": "Not PNG, JPEG or WebP"},
+    },
 )
 async def upload_image(request: Request):
     content_type = request.headers.get("content-type", "").partition(";")[0].strip().lower()
@@ -312,7 +323,24 @@ async def upload_image(request: Request):
     webp = content_type == "image/webp"
     if not data.startswith(IMAGE_MAGIC[content_type]) or (webp and data[8:12] != b"WEBP"):
         raise HTTPException(422, f"The file is not a valid {content_type}.")
-    id = await run_with_conn(request.app, db.save_image, data, content_type)
+    settings, owner = request.app.state.settings, request.state.token_owner
+    try:
+        id = await run_with_conn(
+            request.app,
+            db.save_image,
+            data,
+            content_type,
+            owner["id"] if owner else None,
+            max_count=settings.image_quota_count,
+            max_bytes=settings.image_quota_mb * 1_000_000,
+        )
+    except db.ImageQuotaExceeded:
+        raise HTTPException(
+            413,
+            f"Image quota reached: at most {settings.image_quota_count} images and"
+            f" {settings.image_quota_mb} MB per member. Images no report uses are deleted"
+            " 24 hours after upload.",
+        ) from None
     return {"url": f"/images/{id}.{db.IMAGE_EXTENSIONS[content_type]}"}
 
 

@@ -2,6 +2,7 @@ import base64
 import hashlib
 import threading
 from contextlib import closing
+from dataclasses import replace
 
 from fastapi.testclient import TestClient
 
@@ -210,3 +211,81 @@ def test_advisory_lock_keys_are_distinct():
     keys = [v for k, v in vars(db).items() if k.endswith("_LOCK") and isinstance(v, int)]
     assert len(keys) >= 3
     assert len(keys) == len(set(keys))
+
+
+def _with_quota(settings, make_app, **quota):
+    return TestClient(make_app(replace(settings, **quota)))
+
+
+def _backdate(settings, url, created_at="2020-01-01T00:00:00+00:00"):
+    with closing(db.connect(settings.database_url)) as conn:
+        conn.execute("UPDATE images SET created_at=%s WHERE id=%s", (created_at, url[8:72]))
+
+
+def test_upload_over_the_image_count_is_refused_with_413(settings, make_app):
+    client = _with_quota(settings, make_app, image_quota_count=1)
+    assert upload(client).status_code == 201
+    r = upload(client, JPEG, "image/jpeg")
+    assert r.status_code == 413
+    assert r.json() == {
+        "detail": "Image quota reached: at most 1 images and 200 MB per member."
+        " Images no report uses are deleted 24 hours after upload."
+    }
+    assert upload(client).status_code == 201  # the same image again is no new image
+
+
+def test_upload_over_the_image_size_is_refused_with_413(settings, make_app):
+    client = _with_quota(settings, make_app, image_quota_mb=1)
+    assert upload(client, PNG + b"\x00" * 600_000).status_code == 201
+    assert upload(client, PNG + b"\x01" * 600_000).status_code == 413
+
+
+def test_quota_zero_turns_the_limit_off(settings, make_app):
+    client = _with_quota(settings, make_app, image_quota_count=0, image_quota_mb=0)
+    assert upload(client).status_code == 201
+    assert upload(client, JPEG, "image/jpeg").status_code == 201
+
+
+def test_quota_is_per_member(shared_client, shared_settings, make_app, as_user):
+    as_user("bob@example.com")
+    with closing(db.connect(shared_settings.database_url)) as conn:
+        alice, _ = db.create_token(conn, owner_id="admin@example.com", label="a")
+        bob, _ = db.create_token(conn, owner_id="bob@example.com", label="b")
+    client = _with_quota(shared_settings, make_app, image_quota_count=1)
+    client.app.state.oidc_transport = shared_client.app.state.oidc_transport
+    as_alice, as_bob = ({"Authorization": f"Bearer {t}"} for t in (alice, bob))
+    assert upload(client, headers=as_alice).status_code == 201
+    assert upload(client, JPEG, "image/jpeg", headers=as_alice).status_code == 413
+    assert upload(client, JPEG, "image/jpeg", headers=as_bob).status_code == 201
+
+
+def test_upload_deletes_the_owners_old_unused_images_and_frees_quota(settings, make_app):
+    client = _with_quota(settings, make_app, image_quota_count=1)
+    old = upload(client).json()["url"]
+    _backdate(settings, old)
+    assert upload(client, JPEG, "image/jpeg").status_code == 201
+    assert client.get(old).status_code == 404
+
+
+def test_upload_keeps_recent_and_used_images(settings, make_app):
+    client = _with_quota(settings, make_app)
+    used = upload(client).json()["url"]
+    recent = upload(client, JPEG, "image/jpeg").json()["url"]
+    _push(client, "r", f"## Intent\n![a]({used})")
+    _backdate(settings, used)
+    assert upload(client, WEBP, "image/webp").status_code == 201
+    assert client.get(used).status_code == 200
+    assert client.get(recent).status_code == 200
+
+
+def test_upload_keeps_an_old_image_a_comment_uses(settings, make_app):
+    client = _with_quota(settings, make_app)
+    url = upload(client).json()["url"]
+    _push(client, "talk", "## Intent\nno image")
+    with closing(db.connect(settings.database_url)) as conn:
+        db.add_comment(
+            conn, report_id="talk", version=1, author_id="u", author_name="U", body=f"![a]({url})"
+        )
+    _backdate(settings, url)
+    assert upload(client, JPEG, "image/jpeg").status_code == 201
+    assert client.get(url).status_code == 200

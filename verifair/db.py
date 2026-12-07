@@ -123,7 +123,8 @@ CREATE TABLE IF NOT EXISTS images (
     id TEXT PRIMARY KEY,
     content_type TEXT NOT NULL,
     data BYTEA NOT NULL,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    owner_id TEXT
 );
 CREATE INDEX IF NOT EXISTS comments_report_parent ON comments(report_id, parent_id);
 CREATE INDEX IF NOT EXISTS verdicts_report ON verdicts(report_id);
@@ -377,6 +378,8 @@ def init_schema(conn: Connection) -> None:
         for column in ("archived_at", "archived_by"):
             if ("reports", column) not in columns:
                 conn.execute(f"ALTER TABLE reports ADD COLUMN {column} TEXT")
+        if ("images", "owner_id") not in columns:
+            conn.execute("ALTER TABLE images ADD COLUMN owner_id TEXT")
 
 
 def target_document(
@@ -784,13 +787,50 @@ def _missing_images(conn: Connection, *texts: str | None) -> list[str]:
     return sorted(set(ids) - {row["id"] for row in found})
 
 
-def save_image(conn: Connection, data: bytes, content_type: str) -> str:
+UNUSED_IMAGE_OWNER_TTL = timedelta(hours=24)
+
+
+class ImageQuotaExceeded(ValueError):
+    pass
+
+
+def save_image(
+    conn: Connection,
+    data: bytes,
+    content_type: str,
+    owner_id: str | None = None,
+    *,
+    max_count: int = 0,
+    max_bytes: int = 0,
+) -> str:
+    # owner_id is None for the shared token in local mode; 0 turns a limit off
     id = hashlib.sha256(data).hexdigest()
     with _write(conn):
+        _lock_images(conn, shared=False)
+        stale = (datetime.now(UTC) - UNUSED_IMAGE_OWNER_TTL).isoformat(timespec="seconds")
         conn.execute(
-            "INSERT INTO images (id, content_type, data, created_at) VALUES (%s, %s, %s, %s)"
+            "DELETE FROM images i WHERE i.owner_id IS NOT DISTINCT FROM %s AND i.created_at < %s"
+            " AND NOT EXISTS (SELECT 1 FROM versions v"
+            "  WHERE strpos(v.body, i.id) > 0 OR strpos(v.plan, i.id) > 0)"
+            " AND NOT EXISTS (SELECT 1 FROM comments c WHERE strpos(c.body, i.id) > 0)",
+            (owner_id, stale),
+        )
+        known = conn.execute("SELECT 1 FROM images WHERE id=%s", (id,)).fetchone()
+        if not known and (max_count or max_bytes):
+            used = conn.execute(
+                "SELECT count(*) AS n, COALESCE(sum(length(data)), 0) AS size FROM images"
+                " WHERE owner_id IS NOT DISTINCT FROM %s",
+                (owner_id,),
+            ).fetchone()
+            if (max_count and used["n"] + 1 > max_count) or (
+                max_bytes and used["size"] + len(data) > max_bytes
+            ):
+                raise ImageQuotaExceeded
+        conn.execute(
+            "INSERT INTO images (id, content_type, data, created_at, owner_id)"
+            " VALUES (%s, %s, %s, %s, %s)"
             " ON CONFLICT (id) DO UPDATE SET created_at = EXCLUDED.created_at",
-            (id, content_type, data, _now()),
+            (id, content_type, data, _now(), owner_id),
         )
     return id
 

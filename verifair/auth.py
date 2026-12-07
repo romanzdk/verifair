@@ -17,6 +17,7 @@ from fastapi.responses import RedirectResponse
 from verifair import db, web
 from verifair.config import GOOGLE, Settings, https_or_local
 from verifair.deps import run_with_conn
+from verifair.limits import client_ip
 
 SESSION_COOKIE = "vf_session"
 FLOW_COOKIE = "vf_signin"
@@ -295,6 +296,9 @@ def _cookie(request: Request, name: str) -> str:
     return request.cookies.get(cookie_name(request.app.state.settings, name), "")
 
 
+TOO_MANY_CALLBACKS = "Too many sign-in attempts from this address. Wait a minute, then try again."
+
+
 def page(request: Request, title: str, message: str, status: int, **ctx):
     ctx = {"title": title, "message": message, "home": False} | ctx
     return web.templates.TemplateResponse(request, "denied.html", ctx, status_code=status)
@@ -352,6 +356,12 @@ async def login(request: Request, next: str = "/"):
 @router.get("/auth/callback")
 async def callback(request: Request, code: str = "", state: str = "", error: str = ""):
     settings = request.app.state.settings
+    # before the provider's token endpoint and the database are touched
+    if (wait := request.app.state.callbacks.hit(client_ip(request))) is not None:
+        log.info("sign-in callback limited")
+        response = page(request, "Too many attempts", TOO_MANY_CALLBACKS, 429, signin=True)
+        response.headers["Retry-After"] = str(wait)
+        return response
     flow = unsign(settings.session_secret, "flow", _cookie(request, FLOW_COOKIE))
     if flow is not None and not (_instant(flow.get("exp")) and time.time() < flow["exp"]):
         flow = None
