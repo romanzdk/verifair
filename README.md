@@ -28,7 +28,7 @@ For people and teams whose coding agents write most of the code. Reports are sto
 
 ![Demo of the full review loop: an agent publishes a report with a diagram, the author signs it, a reviewer comments on a sentence with the issue label, the agent replies and pushes version 2, the author signs again, and the reviewer resolves the thread and approves](docs/images/demo.gif)
 
-**Run it:** `git clone https://github.com/romanzdk/verifair.git && cd verifair && docker compose up`, then open http://localhost:8000. Details in the [Quickstart](#quickstart).
+**Run it:** `git clone https://github.com/romanzdk/verifair.git && cd verifair && printf 'VERIFAIR_API_TOKEN=%s\n' "$(openssl rand -hex 32)" > .env && docker compose up`, then open http://localhost:8000. Details in the [Quickstart](#quickstart).
 
 ## Why
 
@@ -97,17 +97,18 @@ You need Docker with Compose.
 ```bash
 git clone https://github.com/romanzdk/verifair.git
 cd verifair
+printf 'VERIFAIR_API_TOKEN=%s\n' "$(openssl rand -hex 32)" > .env
 docker compose up
 ```
 
 This runs the latest release image, not the code you cloned. To run your checkout, see [Run from source](docs/deployment.md#run-from-source).
 
-Open http://localhost:8000. The agent token is `change-me`. Set `VERIFAIR_API_TOKEN` before you start to use another one. Users set a display name (kept in a cookie). The author signs a version, reviewers select text to comment, then approve or request changes.
+Open http://localhost:8000. The agent token is the one in `.env` (Compose refuses to start without `VERIFAIR_API_TOKEN`). Users set a display name (kept in a cookie). The author signs a version, reviewers select text to comment, then approve or request changes.
 
 In a second terminal, load the demo reviews (it needs only Python 3):
 
 ```bash
-VERIFAIR_API_TOKEN=change-me python3 scripts/demo.py
+VERIFAIR_API_TOKEN=$(sed -n 's/^VERIFAIR_API_TOKEN=//p' .env) python3 scripts/demo.py
 ```
 
 It adds five reviews by "Alice" and "Bob", each in a different state: a high-risk change Alice has not signed yet, one with an execution trace and the author's prompts that waits for Bob, an approved plan that waits for its implementation, one Bob approved at version 2 after asking for changes, and one by Bob that waits for Alice's review. Running it again skips what is already there; to load them fresh, run `docker compose down -v` and start again.

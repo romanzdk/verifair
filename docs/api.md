@@ -113,7 +113,7 @@ Every push creates a new unsigned report version, even if only the plan changes 
 `scripts/demo.py` loads five demo reviews into a local server (see the README quickstart). `scripts/push-sample.sh` pushes the report template as a draft example with the fixed id `sample-prorate-mid-cycle`, so running it again adds a new version. It sends to `http://localhost:8000` unless you set `VERIFAIR_URL`. For any URL that is not localhost it also needs `VERIFAIR_ALLOW_REMOTE=1`:
 
 ```bash
-VERIFAIR_API_TOKEN=change-me bash scripts/push-sample.sh
+VERIFAIR_API_TOKEN=<your token> bash scripts/push-sample.sh
 VERIFAIR_API_TOKEN=change-me VERIFAIR_URL=https://verifair.example.com VERIFAIR_ALLOW_REMOTE=1 bash scripts/push-sample.sh
 ```
 

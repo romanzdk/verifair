@@ -1,6 +1,6 @@
 """Load demo reviews into a local verifair through its API.
 
-Usage: VERIFAIR_API_TOKEN=change-me python3 scripts/demo.py
+Usage: VERIFAIR_API_TOKEN=<your token> python3 scripts/demo.py
 """
 
 import json
@@ -383,7 +383,7 @@ def exists(token, id):
 def main():
     token = os.environ.get("VERIFAIR_API_TOKEN")
     if not token:
-        sys.exit("set VERIFAIR_API_TOKEN, for example VERIFAIR_API_TOKEN=change-me")
+        sys.exit("set VERIFAIR_API_TOKEN, the token you gave the server")
     if (
         urlparse(URL).hostname not in ("localhost", "127.0.0.1")
         and os.environ.get("VERIFAIR_ALLOW_REMOTE") != "1"

@@ -13,6 +13,8 @@ configMapGenerator:
   - name: verifair-config
     literals:
       - VERIFAIR_BASE_URL=http://localhost:8000
+      # Behind an ingress, set the ingress controller's address or CIDR (image default: 127.0.0.1)
+      # - FORWARDED_ALLOW_IPS=10.0.0.0/8
 secretGenerator:
   - name: verifair-secrets
     envs:
