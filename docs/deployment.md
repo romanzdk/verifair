@@ -168,3 +168,12 @@ Keep secrets out of git: create the `.env` files on deploy, or replace the secre
 Before upgrading a shared deployment, configure a trusted TLS certificate and an HTTPS reverse proxy for its hostname. Redirect the old HTTP URL to HTTPS, set `VERIFAIR_BASE_URL` to that HTTPS origin, and restart verifair behind the proxy with its existing database. Update agent URLs and bookmarked report links to HTTPS. A healthy `/healthz` response or a readable page on HTTP does not confirm that browser writes work.
 
 After restarting, open the HTTPS URL in a browser. In local mode, set your name if needed; in shared mode, sign in as a member first. Then submit a comment on a draft report to check that writes pass through the proxy. Existing non-loopback HTTP deployments need this change before the upgrade; private-network placement alone does not enable browser writes. The API continues to use bearer tokens, and `/healthz` can still be checked over the internal loopback HTTP listener.
+
+## Logs
+
+verifair writes no log files. The Docker image prints two kinds of log to the container output:
+
+- The uvicorn access log has one line per request: the client address, the method, the path with its query string, and the status. Behind a proxy, the client address comes from `X-Forwarded-For` when the proxy is trusted (see `FORWARDED_ALLOW_IPS` above). Query strings include the one-time `code` and `state` of `/auth/callback` and the page in `/login?next=`. To turn this log off, set `UVICORN_ACCESS_LOG=false`.
+- The app log records actions such as sign-ins, member and role changes, pushes, comments and verdicts. In shared mode, member ids are emails. Sign-ins, joins and access actions log them in full, and so does a failed sign-in of someone who is not a member or is deactivated, so the log can hold emails of people outside your team. Comment, signature and verdict lines keep only the first four characters.
+
+verifair does not rotate or delete these logs. You decide how long to keep them and who can read them, in your container runtime or log collector. Your reverse proxy has its own logs.
