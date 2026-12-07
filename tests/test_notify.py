@@ -240,6 +240,13 @@ def test_email_without_starttls_or_credentials_sends_plain(smtp, monkeypatch):
     assert session.calls == ["ehlo", "quit"] and len(session.sent) == 1
 
 
+def test_starttls_is_used_without_credentials_when_the_server_offers_it(smtp):
+    send("smtp://localhost:1025", {"bob@example.com": "T"})
+    [session] = smtp.sessions
+    assert session.calls == ["ehlo", ("starttls", ssl.CERT_REQUIRED, True), "quit"]
+    assert len(session.sent) == 1
+
+
 def test_credentials_are_never_sent_without_tls(smtp, monkeypatch, caplog):
     monkeypatch.setattr(smtp, "offers_tls", False)
     send("smtp://user:hunter2@mail.example.com:587", {"b@x.com": "T", "c@x.com": "T"})

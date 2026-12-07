@@ -177,3 +177,5 @@ verifair writes no log files. The Docker image prints two kinds of log to the co
 - The app log records actions such as sign-ins, member and role changes, pushes, comments and verdicts. In shared mode, member ids are emails. Sign-ins, joins and access actions log them in full, and so does a failed sign-in of someone who is not a member or is deactivated, so the log can hold emails of people outside your team. Comment, signature and verdict lines keep only the first four characters.
 
 verifair does not rotate or delete these logs. You decide how long to keep them and who can read them, in your container runtime or log collector. Your reverse proxy has its own logs.
+
+A sensible default: keep the access log for 7 to 14 days (enough to debug an incident, and it holds client addresses and one-time sign-in codes), and the app log for 30 to 90 days (it is the record of who changed access and who signed in). Delete both after that, and let only admins read them. Your reverse proxy logs follow the same rule.
