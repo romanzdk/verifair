@@ -11,6 +11,7 @@ Every pull request adds a line under **Unreleased**. A release moves those lines
 - The docs site and its demo count visits with GoatCounter (no cookies; by its documentation, GoatCounter does not store IP addresses). A self-hosted verifair counts nothing; a test checks that the app holds no counting code.
 - The README opens with who verifair is for and a one-line command to run it.
 - The deployment docs say what verifair logs, including client addresses, query strings and member emails, and that you set how long logs are kept.
+- The deployment docs recommend how long to keep the access log and the app log.
 - A Privacy page says who runs the website and which services its pages talk to.
 - The prompts export (`export-prompts.py`) reads Pi session files: only the prompts you typed, with `/skill:name` prompts shortened to the command and your words, and `@file` arguments shown as `[attachment]` or `[image]` without their path or content.
 
