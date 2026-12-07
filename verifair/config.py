@@ -21,6 +21,10 @@ class Settings:
     session_secret: str | None = field(default=None, repr=False)
     oidc_allowed_domains: tuple[str, ...] = ()
     open_signup: bool = False
+    auth_failure_limit: int = 20
+    callback_limit: int = 20
+    image_quota_count: int = 200
+    image_quota_mb: int = 200
 
     @property
     def shared(self) -> bool:
@@ -107,6 +111,15 @@ def _valid_smtp_url(url: str) -> bool:
         return False
 
 
+def _whole_number(name: str, default: int) -> int:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    if not raw.isdecimal():
+        raise RuntimeError(f"{name} must be a whole number of 0 or more (0 turns the limit off).")
+    return int(raw)
+
+
 def load_settings() -> Settings:
     if os.environ.get("VERIFAIR_IDENTITY_HEADER"):
         raise RuntimeError(
@@ -146,7 +159,17 @@ def load_settings() -> Settings:
     open_signup = os.environ.get("VERIFAIR_OPEN_SIGNUP", "").strip().lower()
     if open_signup not in ("", "0", "false", "1", "true"):
         raise RuntimeError("VERIFAIR_OPEN_SIGNUP must be true or false.")
+    limits = {
+        name: _whole_number(var, default)
+        for name, var, default in (
+            ("auth_failure_limit", "VERIFAIR_AUTH_FAILURE_LIMIT", 20),
+            ("callback_limit", "VERIFAIR_CALLBACK_LIMIT", 20),
+            ("image_quota_count", "VERIFAIR_IMAGE_QUOTA_COUNT", 200),
+            ("image_quota_mb", "VERIFAIR_IMAGE_QUOTA_MB", 200),
+        )
+    }
     return Settings(
+        **limits,
         api_token=api_token,
         database_url=database_url,
         base_url=os.environ.get("VERIFAIR_BASE_URL", "http://localhost:8000").rstrip("/"),

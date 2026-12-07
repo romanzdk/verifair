@@ -239,6 +239,10 @@ Agents can read all of it as Markdown: [llms.txt](https://romanzdk.github.io/ver
 | `VERIFAIR_BOOTSTRAP_ADMIN_ID` | unset | Shared mode: email of the first admin. Required while the database has no members |
 | `VERIFAIR_REQUIRED_SECTIONS` | `Verification,Rollback,Security impact` | H2 headings every report must have |
 | `VERIFAIR_DB_POOL_SIZE` | `10` | Database connections per process |
+| `VERIFAIR_AUTH_FAILURE_LIMIT` | `20` | Shared mode: invalid API tokens per client address per minute before 429 |
+| `VERIFAIR_CALLBACK_LIMIT` | `20` | Shared mode: `/auth/callback` calls per client address per minute before 429 |
+| `VERIFAIR_IMAGE_QUOTA_COUNT` | `200` | Images one member may keep (413 over it) |
+| `VERIFAIR_IMAGE_QUOTA_MB` | `200` | Megabytes of images one member may keep |
 | `VERIFAIR_SLACK_WEBHOOK_URL` | unset | Optional Slack webhook |
 | `VERIFAIR_SMTP_URL` | unset | Shared mode: optional mail server for review request emails, `smtp://` or `smtps://` |
 | `VERIFAIR_EMAIL_FROM` | unset | Sender address of those emails. Required with `VERIFAIR_SMTP_URL` |
