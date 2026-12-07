@@ -28,4 +28,4 @@ The Docker image also uses these uvicorn settings:
 | Variable | Default in the image | Meaning |
 | --- | --- | --- |
 | `UVICORN_HOST` | `0.0.0.0` | Address to listen on. Set `127.0.0.1` when a TLS proxy runs next to verifair in the same pod. See [deployment.md](deployment.md#docker) |
-| `FORWARDED_ALLOW_IPS` | `*` | Which addresses uvicorn trusts for `X-Forwarded-*` headers. Set it to your proxy's IP. See [deployment.md](deployment.md#deploying) |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Which addresses uvicorn trusts for `X-Forwarded-*` headers. Behind a proxy, set it to the proxy's IP or CIDR. See [deployment.md](deployment.md#deploying) |

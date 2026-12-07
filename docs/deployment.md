@@ -40,7 +40,7 @@ To run from source, start a database and point verifair at it:
 docker run -d --rm --name verifair-dev-db -e POSTGRES_USER=verifair -e POSTGRES_PASSWORD=verifair \
   -p 127.0.0.1:5432:5432 postgres:18
 uv sync
-export VERIFAIR_API_TOKEN=change-me
+export VERIFAIR_API_TOKEN=$(openssl rand -hex 32)
 export VERIFAIR_DATABASE_URL=postgresql://verifair:verifair@localhost:5432/verifair
 uv run uvicorn verifair.asgi:app
 ```
@@ -77,7 +77,7 @@ docker compose up -d
 Compose pulls the image of the release you checked out. Postgres is reachable only inside Compose, so it does not clash with a Postgres already on your machine.
 
 ```bash
-docker run --rm -e VERIFAIR_API_TOKEN=change-me \
+docker run --rm -e VERIFAIR_API_TOKEN="$(openssl rand -hex 32)" \
   -e VERIFAIR_DATABASE_URL=postgresql://verifair:verifair@host.docker.internal:5432/verifair \
   -p 127.0.0.1:8000:8000 ghcr.io/romanzdk/verifair:1.2.3
 ```
@@ -131,7 +131,7 @@ Copy the `deploy/kustomize` folder into your own repository, because `example` u
 1. **Sign-in.** Turn on shared mode (see [access.md](access.md#set-up-shared-mode)):
    - in `configMapGenerator`: `VERIFAIR_BASE_URL=https://<your host>`, `VERIFAIR_OIDC_ISSUER`, `VERIFAIR_OIDC_CLIENT_ID`, `VERIFAIR_OIDC_ALLOWED_DOMAINS` and `VERIFAIR_BOOTSTRAP_ADMIN_ID`
    - in `secrets.env`: `VERIFAIR_OIDC_CLIENT_SECRET` and `VERIFAIR_SESSION_SECRET`, and remove `VERIFAIR_API_TOKEN`
-2. **HTTPS.** Only after sign-in works: uncomment `ingress.yaml` in `resources`, and set your host, the TLS secret and `ingressClassName` in it. Without sign-in, anyone who reaches the host can comment and give verdicts. Set `FORWARDED_ALLOW_IPS` in `configMapGenerator` to the addresses of your ingress controller pods, so other pods cannot fake `X-Forwarded-*` headers.
+2. **HTTPS.** Only after sign-in works: uncomment `ingress.yaml` in `resources`, and set your host, the TLS secret and `ingressClassName` in it. Without sign-in, anyone who reaches the host can comment and give verdicts. Set `FORWARDED_ALLOW_IPS` in `configMapGenerator` to the address or CIDR of your ingress controller pods (the image default is `127.0.0.1`, which ignores the proxy's headers), so other pods cannot fake `X-Forwarded-*` headers.
 3. **Your own Postgres.** Remove `../postgres` from `components` and the `verifair-db` secret generator. Put `VERIFAIR_DATABASE_URL` in `secrets.env`, with `sslmode=verify-full` when it is on another host. Encode special characters in the password (`@` is `%40`). The bundled Postgres has no backups and no upgrades; it is for trying verifair out.
 4. **The image.** Pin it in your overlay, so a change in this repository does not upgrade you. A digest (`digest: sha256:…` instead of `newTag`) also guards against a moved tag:
 
@@ -145,7 +145,7 @@ Keep secrets out of git: create the `.env` files on deploy, or replace the secre
 
 ## Deploying
 
-- In local mode the web UI has no login. Anyone who can open it can comment and give verdicts. Run it on a private network or behind an auth proxy (SSO, basic auth). For a team, use shared mode, where verifair signs people in itself with your OpenID Connect provider (see [access.md](access.md#set-up-shared-mode)). The Docker example above only listens on `127.0.0.1`. Local mode also answers only on `localhost`, IP addresses, names without a dot and the host in `VERIFAIR_BASE_URL`, so a malicious website cannot reach it through DNS rebinding; set `VERIFAIR_BASE_URL` when you open it under another name. The API answers on any name because it needs the token, except with the token `change-me` from these docs, which anyone knows: then the API gets the same check.
+- In local mode the web UI has no login. Anyone who can open it can comment and give verdicts. Run it on a private network or behind an auth proxy (SSO, basic auth). For a team, use shared mode, where verifair signs people in itself with your OpenID Connect provider (see [access.md](access.md#set-up-shared-mode)). The Docker example above only listens on `127.0.0.1`. Local mode also answers only on `localhost`, IP addresses, names without a dot and the host in `VERIFAIR_BASE_URL`, so a malicious website cannot reach it through DNS rebinding; set `VERIFAIR_BASE_URL` when you open it under another name. The API answers on any name because it needs the token, except with the token `change-me` from older versions of these docs, which anyone knows: then the API gets the same check.
 - HTTPS is required for browser access outside loopback, including private-network hostnames. Local development may use HTTP on `localhost`, `127.0.0.1`, `[::1]` or `0.0.0.0`. In local mode, on these addresses (any `127.x.x.x` too), a browser post without `Sec-Fetch-Site` is accepted when its `Origin` matches the address, because some browsers leave the header out on `http://0.0.0.0`. Put a TLS reverse proxy in front of the loopback listener for shared deployments. Ordinary HTTP hostnames can load pages but browser writes return 403 because browsers omit the required `Sec-Fetch-Site` header on those origins.
 - To sign people in, set `VERIFAIR_OIDC_ISSUER`, `VERIFAIR_OIDC_CLIENT_ID`, `VERIFAIR_OIDC_CLIENT_SECRET` and `VERIFAIR_SESSION_SECRET` (see [access.md](access.md#set-up-shared-mode)). This turns on shared mode. The email from sign-in becomes the user id; the display name comes from the member list. The name prompt goes away, and signing and approvals are tied to that identity. No auth proxy is needed.
 - With several replicas, give every replica the same `VERIFAIR_SESSION_SECRET`. A replica with another secret does not accept the session cookie and sends people to sign in again.
@@ -158,7 +158,7 @@ Keep secrets out of git: create the `.env` files on deploy, or replace the secre
 - Startup creates and updates the schema under an advisory lock, so several replicas can start at once. A start can wait up to 5 seconds behind writes in progress, then stops with a clear message. Restart it to try again.
 - You can run several replicas, because all state is in Postgres. Keep `(replicas + extra pods during a rolling update) × VERIFAIR_DB_POOL_SIZE`, plus the connections you need for admin work and backups, below the server's `max_connections`.
 - Back up with `pg_dump -Fc "$VERIFAIR_DATABASE_URL" > verifair.dump`. Restore into an empty database as verifair's role with `pg_restore --no-owner -d <empty database> verifair.dump`, so that role owns the restored tables.
-- The image trusts `X-Forwarded-*` headers from any address. Set `FORWARDED_ALLOW_IPS` to your proxy's IP.
+- The image trusts `X-Forwarded-*` headers only from `127.0.0.1` (`FORWARDED_ALLOW_IPS`). Behind a proxy or ingress, set `FORWARDED_ALLOW_IPS` to its address or CIDR (for example your ingress controller's pod CIDR), or verifair logs the proxy's address instead of the client's and sees `http` instead of `https`. Never set `*` unless only the proxy can reach the container, because anyone else could fake `X-Forwarded-For`.
 - Use `/healthz` for the liveness probe and `/readyz` for the readiness probe. `/healthz` does not touch the database, so a database outage does not restart pods. `/readyz` returns 200 `{"ok": true}` when the database answers `SELECT 1`, and 503 `{"ok": false}` with `Retry-After: 5` when it is down or no connection is free within 2 seconds, so the pod stops getting traffic until the database is back. Both are public, also in shared mode.
 - Give both probes a timeout of at least 5 seconds (`timeoutSeconds: 5`). Under heavy load the answer can take a few seconds, and a shorter timeout restarts a pod that is only busy.
 - The probes need no sign-in and no proxy rules. With `UVICORN_HOST=127.0.0.1`, an HTTP probe from outside the container cannot reach `/healthz`; use an exec probe with the same command as the image `HEALTHCHECK` then.

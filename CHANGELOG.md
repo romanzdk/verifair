@@ -26,6 +26,7 @@ Every pull request adds a line under **Unreleased**. A release moves those lines
 
 ### Changed
 
+- `docker-compose.yml` no longer has a default API token: `docker compose up` stops until `VERIFAIR_API_TOKEN` is set, and the quickstart generates one with `openssl rand -hex 32`. The image trusts `X-Forwarded-*` headers only from `127.0.0.1` by default (before, from any address); behind a proxy, set `FORWARDED_ALLOW_IPS` to its address or CIDR.
 - CI now upgrades from the last release and fails if any demo review or comment reads differently afterwards, or if the upgraded database schema differs from a fresh one.
 - CI opens the demo reviews in a real browser at phone, laptop and desktop widths and fails when the page scrolls sideways, list cells run into each other, text is cut off, or the status tabs hide the current tab.
 

@@ -23,7 +23,7 @@ services:
       - "127.0.0.1:8000:8000"
     environment:
       VERIFAIR_DATABASE_URL: postgresql://verifair:verifair@db:5432/verifair
-      VERIFAIR_API_TOKEN: ${VERIFAIR_API_TOKEN:-change-me}
+      VERIFAIR_API_TOKEN: ${VERIFAIR_API_TOKEN:?set VERIFAIR_API_TOKEN, e.g. openssl rand -hex 32}
 
 volumes:
   pgdata:
