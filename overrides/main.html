@@ -22,6 +22,7 @@
 {% endblock %}
 
 {% block extrahead %}
+  <link rel="apple-touch-icon" sizes="180x180" href="{{ 'images/apple-touch-icon.png' | url }}">
   {% if page %}
     {% set description = page.meta.description or config.site_description %}
     {% set title = config.site_name ~ home_tagline if page.is_homepage else (page.title | striptags) ~ " - " ~ config.site_name %}
