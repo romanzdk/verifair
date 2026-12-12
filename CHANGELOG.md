@@ -8,6 +8,7 @@ Every pull request adds a line under **Unreleased**. A release moves those lines
 
 ### Added
 
+- Add a Star on GitHub button to the documentation and static demo.
 - Add a Home Screen icon for the documentation site.
 
 - In shared mode, a client address that sends more than 20 invalid API tokens in a minute gets 429 with `Retry-After`, without a database lookup, and so does one that calls `/auth/callback` more than 20 times in a minute, without a call to the sign-in provider. Valid tokens do not count. Set `VERIFAIR_AUTH_FAILURE_LIMIT` and `VERIFAIR_CALLBACK_LIMIT` (`0` turns a limit off); the counts are per process, so add a rate limit at the ingress when you run several replicas.
