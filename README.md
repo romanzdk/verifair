@@ -13,6 +13,8 @@ For people and teams whose coding agents write most of the code. Reports are sto
 
 **[Try the demo review →](https://romanzdk.github.io/verifair/demo/r/demo-currency-rounding.html)** (a static copy: you can read it, but not comment)
 
+<a class="md-button" href="https://github.com/romanzdk/verifair">Star on GitHub</a>
+
 <sub>How to say it: **verifier** (/ˈvɛrɪfaɪər/, like the word) or **veri-fair** (/ˈvɛrifɛər/, “very fair”). Both are fine.</sub>
 
 [![CI](https://github.com/romanzdk/verifair/actions/workflows/ci.yml/badge.svg)](https://github.com/romanzdk/verifair/actions/workflows/ci.yml)
